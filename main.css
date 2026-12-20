@@ -31,7 +31,7 @@ html{
     font-weight: 300;
     font-size: 2.5rem;
     font-family: "Newsreader", serif;
-    letter-spacing: 0.07rem;
+    letter-spacing: 0.01em;
     margin-bottom: 1rem;
 }
 
@@ -41,10 +41,24 @@ html{
     color: #000000;
 }
 .section-text{
-    font-weight: 300;
-    font-size: 1rem;
-    color: #000;
-    line-height: 1.2;
+    font-weight: 350;
+    font-size: 1.075rem;
+    color: #1a1a1a;
+    line-height: 1.55;
+    letter-spacing: 0.005em;
+    margin: 0 0 1.1em;
+    hyphens: manual;
+    text-wrap: pretty;
+}
+
+.section-text a{
+    text-underline-offset: 0.2em;
+    text-decoration-skip-ink: auto;
+    white-space: nowrap;
+}
+
+.section-header.first{
+    margin-top: 2.5rem;
 }
 .divider{
     border: none;
@@ -63,6 +77,10 @@ body{
     font-optical-sizing: auto;
     font-weight: 400;
     font-style: normal;
+    font-kerning: normal;
+    font-feature-settings: "kern" 1, "liga" 1;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
     display: flex;
     align-items: flex-start;
     flex-direction: column;
