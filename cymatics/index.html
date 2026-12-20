@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chladni lab · Ian Carrasco</title>
+<meta name="description" content="An interactive Chladni plate simulator. Pick a vibration mode, play a tone, or load a sound file and watch virtual sand settle into the nodal-line pattern on a square plate.">
+<link rel="icon" href="../ian_monogram.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--plate:#f3f2ee;--ink:#262626;--dim:#737373;--line:#cfcfcf;--soft:#e8e8e8}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg);color:var(--ink)}
+body{margin:0;font-family:"Newsreader",serif;font-optical-sizing:auto;font-weight:300;font-size:17px;line-height:1.45;overflow-x:clip;font-variant-numeric:tabular-nums}
+a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
+a:hover{color:var(--dim)}
+h1,h2,h3{font-weight:400;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:38px;padding:0 14px;border-radius:3px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:400;transition:border-color .15s,color .15s}
+button:hover{border-color:var(--ink)}
+button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+button.go{border-color:var(--ink)}
+button:disabled{color:var(--line);border-color:var(--soft);cursor:default}
+:focus-visible{outline:1px solid var(--ink);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px;margin:2px 0 0}
+input[type=number],select{min-height:38px;font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:0 8px}
+input[type=number]{width:100%}
+input[type=checkbox]{accent-color:var(--ink);margin:0 6px 0 0;vertical-align:-1px}
+label{display:block;font-size:15px;color:var(--dim)}
+label b{color:var(--ink);font-weight:400;margin-left:4px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.82em;background:#f4f4f4;padding:1px 4px;border-radius:2px}
+hr{border:0;border-top:1px solid var(--line);margin:1rem 0}
+[hidden]{display:none!important}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(16px,5vw)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+header.wrap{padding-top:max(32px,5vw)}
+.back{font-size:15px;color:var(--dim);text-decoration:none}
+header h1{font-weight:300;font-size:2.5rem;letter-spacing:.07rem;margin:.6rem 0 .5rem}
+header p{margin:0;max-width:60ch}
+.app{display:grid;gap:40px;grid-template-columns:minmax(0,1fr);padding-bottom:48px}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}}
+.plate{position:relative;aspect-ratio:1;background:var(--plate);border:1px solid var(--soft);border-radius:2px}
+.plate canvas{position:absolute;inset:0;width:100%;height:100%}
+#readout{margin:16px 0 2px;font-size:1.35rem;font-weight:400;line-height:1.2}
+#sub{color:var(--dim);font-size:15px;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.seg{display:inline-flex}.seg button{border-radius:0}.seg button+button{margin-left:-1px}
+.seg button:first-child{border-radius:3px 0 0 3px}.seg button:last-child{border-radius:0 3px 3px 0}
+.field{margin-bottom:16px}
+.hint{font-size:14px;color:var(--dim);margin:0}
+.section-header{font-size:1.2rem;margin-top:28px}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.tabs button{min-height:36px;padding:0;border:0;border-bottom:1px solid transparent;margin-bottom:-1px;border-radius:0;background:none;color:var(--dim);font-size:1.05rem}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{background:none;color:var(--ink);border-bottom-color:var(--ink)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 18px}.chips button{min-height:34px;padding:0 10px;font-size:15px}
+.rows{display:grid;gap:6px;margin-top:8px}
+.row{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px}
+.row i{display:block;height:3px;background:var(--ink)}
+.row span:last-child{text-align:right;color:var(--dim)}
+.note{font-size:14px;color:var(--dim);margin:10px 0 0}
+#spec{width:100%;height:150px;display:block;border:1px solid var(--soft);border-radius:2px;margin:14px 0 4px}
+#svgOut{width:100%;height:120px;margin-top:10px;background:#fafafa;color:var(--dim);border:1px solid var(--line);border-radius:3px;font:12px/1.4 ui-monospace,Menlo,monospace;display:none}
+#pngOut{display:block;width:100%;margin-top:12px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/20px 20px;border:1px solid var(--soft)}
+.how{padding:8px 0 64px}
+.how .inner{max-width:640px}
+.how h2{font-size:1.2rem}
+.how h3{font-size:1.05rem;margin:20px 0 4px}
+.how p{margin:0}
+.how small{display:block;margin-top:24px;color:var(--dim);font-size:14px}
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <a class="back" href="/">← Ian Carrasco</a>
+  <h1>Chladni lab</h1>
+  <p>Sand on a vibrating plate collects wherever the plate stands still. Choose a mode, play a tone or load a sound, and watch the grains find the nodal lines.</p>
+  <hr style="margin:1.5rem 0 1.75rem">
+</header>
+
+<main class="wrap app">
+  <section>
+    <div class="plate"><canvas id="cv" aria-label="Simulated Chladni plate"></canvas></div>
+    <div id="readout">n = 3, m = 7</div>
+    <p id="sub">Centre-symmetric mode</p>
+    <div class="bar">
+      <span class="seg"><button id="vSand" class="on">Sand</button><button id="vLines">Lines</button></span>
+      <span class="seg"><button id="sPlus" class="on" title="Centre-symmetric combination">+</button><button id="sMinus" title="Diagonal combination">−</button></span>
+      <button id="scatter">Scatter sand</button>
+    </div>
+    <div class="field" style="margin-top:18px">
+      <label for="level">Line offset <b id="levelV">0.00</b></label>
+      <input type="range" id="level" min="0" max="0.3" step="0.01" value="0">
+      <p class="hint">Breaks crossings into smooth curves.</p>
+    </div>
+
+    <h2 class="section-header">Save</h2>
+    <hr>
+    <div class="field">
+      <label for="keep">Keep edges <b id="keepV">0%</b></label>
+      <input type="range" id="keep" min="0" max="0.8" step="0.02" value="0">
+      <p class="hint">Drops stray grains and keeps only the densest sand lines. Previews on the plate.</p>
+    </div>
+    <div class="bar" style="margin-top:0">
+      <span class="seg"><button id="gLight">Light grains</button><button id="gDark" class="on">Dark grains</button></span>
+      <label style="margin:0">Size <select id="pxSize"><option value="1500">1500 px</option><option value="2400" selected>2400 px</option><option value="4000">4000 px</option></select></label>
+    </div>
+    <div class="bar">
+      <button class="go" id="savePng">Save sand PNG</button>
+      <button id="saveSvg">Save SVG</button>
+      <button id="copySvg">Copy SVG</button>
+    </div>
+    <p class="note" id="saveNote">The PNG has a transparent background: only the grains are drawn.</p>
+    <img id="pngOut" alt="Sand image to save" hidden>
+    <textarea id="svgOut" readonly aria-label="SVG code"></textarea>
+  </section>
+
+  <section>
+    <div class="tabs" role="tablist">
+      <button class="on" data-tab="mode">Mode</button>
+      <button data-tab="tone">Tone</button>
+      <button data-tab="audio">Sound file</button>
+    </div>
+
+    <div id="p-mode">
+      <label>Presets</label>
+      <div class="chips" id="presets"></div>
+      <div class="grid2">
+        <div class="field"><label for="n">n <b id="nV">3</b></label><input type="range" id="n" min="0" max="14" value="3"></div>
+        <div class="field"><label for="m">m <b id="mV">7</b></label><input type="range" id="m" min="0" max="14" value="7"></div>
+      </div>
+      <hr>
+      <label style="color:var(--ink)"><input type="checkbox" id="mixOn">Blend in a second mode</label>
+      <div class="grid3" style="margin-top:10px">
+        <div><label for="n2">n₂</label><input type="number" id="n2" min="0" max="14" value="1"></div>
+        <div><label for="m2">m₂</label><input type="number" id="m2" min="0" max="14" value="6"></div>
+        <div><label for="mixW">Weight</label><input type="number" id="mixW" min="0" max="1" step="0.05" value="0.3"></div>
+      </div>
+      <p class="note">Pattern: <code>cos(nπx)·cos(mπy) ± cos(mπx)·cos(nπy) = 0</code> on a unit square.</p>
+    </div>
+
+    <div id="p-tone" hidden>
+      <div class="field"><label for="fr">Frequency <b id="frV">1450 Hz</b></label><input type="range" id="fr" min="0" max="1000" value="0"></div>
+      <div class="grid2">
+        <div class="field"><label for="hz">Exact Hz</label><input type="number" id="hz" min="20" max="10000" value="1450"></div>
+        <div class="field" style="align-self:end"><button class="go" id="play" style="width:100%">Play tone</button></div>
+      </div>
+      <div class="field"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.01" value="0.25"></div>
+      <label>Modes that ring at this frequency</label>
+      <div class="rows" id="toneModes"></div>
+      <p class="note">Each mode resonates near f = C·(n² + m²). Bars show how strongly each one responds.</p>
+    </div>
+
+    <div id="p-audio" hidden>
+      <div class="field"><label for="file">Load a sound (mp3, wav, m4a…)</label><input type="file" id="file" accept="audio/*" style="margin-top:6px;max-width:100%;font-size:15px"></div>
+      <div class="bar" style="margin-top:0"><button class="go" id="aPlay" disabled>Play</button><label style="margin:0;color:var(--ink)"><input type="checkbox" id="live" checked>Follow while playing</label></div>
+      <canvas id="spec" aria-label="Spectrum with plate resonances"></canvas>
+      <p class="note" id="specNote">Spectrum of the whole file. Circles mark the peaks used; ticks along the bottom are the plate's resonances.</p>
+      <div class="field" style="margin-top:14px"><label for="peaks">Peaks to use <b id="peaksV">6</b></label><input type="range" id="peaks" min="1" max="12" value="6"></div>
+      <div class="rows" id="audioModes"></div>
+    </div>
+
+    <h2 class="section-header">Plate</h2>
+    <hr>
+    <div class="grid2">
+      <div class="field"><label for="C">Plate constant C (Hz)</label><input type="number" id="C" min="1" max="500" step="0.1" value="25"></div>
+      <div class="field"><label for="Q">Sharpness Q <b id="QV">25</b></label><input type="range" id="Q" min="5" max="120" value="25"></div>
+    </div>
+    <label>Calibrate from your plate: I saw mode</label>
+    <div class="grid3" style="margin-top:6px">
+      <div><label for="cn">n</label><input type="number" id="cn" min="0" max="14" value="3"></div>
+      <div><label for="cm">m</label><input type="number" id="cm" min="0" max="14" value="7"></div>
+      <div><label for="cf">at Hz</label><input type="number" id="cf" min="1" max="20000" value="1450"></div>
+    </div>
+    <button id="calib" style="margin-top:12px;width:100%">Set C from this</button>
+  </section>
+</main>
+
+<section class="how">
+  <div class="wrap"><div class="inner">
+    <h2>From sound to sand</h2>
+    <hr>
+    <h3>Modes</h3>
+    <p>A square plate vibrates in standing waves. Each mode is roughly <code>cos(nπx)cos(mπy) ± cos(mπx)cos(nπy)</code>. Its zero set is where the plate doesn't move, so sand piles up there.</p>
+    <h3>Resonance</h3>
+    <p>Each mode rings near <code>f = C·(n²+m²)</code>, where C depends on the plate's size, thickness and material. Measure one pattern on your plate and the calibrator works out C for you.</p>
+    <h3>Real sounds</h3>
+    <p>The FFT finds the strongest frequencies. Every peak drives the modes close to it, and the sand settles where the motion averaged over time is smallest: √Σ(aᵢ·φᵢ)².</p>
+    <small>This uses the cosine approximation, not a full plate-equation solver, so real plates bend and shift these shapes.</small>
+  </div></div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const G=200,K=14,NP=24000,DG=110;
+const cosT=[];for(let k=0;k<=K;k++){const a=new Float32Array(G);for(let i=0;i<G;i++)a[i]=Math.cos(k*Math.PI*i/(G-1));cosT.push(a)}
+const MODES=[];for(let m=1;m<=K;m++)for(let n=0;n<m;n++)MODES.push({n,m,k2:n*n+m*m});
+const st={src:'mode',view:'sand',sign:1,level:0,n:3,m:7,mixOn:false,n2:1,m2:6,mixW:.3,hz:1450,C:25,Q:25,K:6,keep:0,peaks:[],filePeaks:[]};
+let S=null,A=new Float32Array(G*G),Amax=1,lines=[];
+
+function addMode(out,n,m,s,w){const cn=cosT[n],cm=cosT[m];for(let j=0;j<G;j++){const a=cm[j],b=cn[j],r=j*G;for(let i=0;i<G;i++)out[r+i]+=w*(cn[i]*a+s*cm[i]*b)}}
+function weights(f){const out=MODES.map(M=>{const fn=st.C*M.k2,x=(f-fn)/(fn/(2*st.Q));return{...M,fn,w:1/(1+x*x)}});return out.sort((a,b)=>b.w-a.w)}
+
+function compute(){
+  let comps=null;
+  if(st.src==='mode'){
+    S=new Float32Array(G*G);const w=st.mixOn?Math.min(1,Math.max(0,st.mixW)):0;
+    addMode(S,Math.min(st.n,K),Math.min(st.m,K),st.sign,1-w);
+    if(w>0)addMode(S,Math.min(st.n2,K),Math.min(st.m2,K),st.sign,w);
+  }else{
+    comps=st.src==='tone'?[{f:st.hz,a:1}]:st.peaks;
+    if(!comps.length){S=new Float32Array(G*G);addMode(S,st.n,st.m,st.sign,1);comps=null}
+  }
+  if(comps){
+    const parts=comps.map(c=>{const F=new Float32Array(G*G);weights(c.f).slice(0,6).forEach(M=>{if(M.w>.01)addMode(F,M.n,M.m,st.sign,M.w*c.a)});return F});
+    if(parts.length===1)S=parts[0];
+    else{S=null;A=new Float32Array(G*G);for(const F of parts)for(let i=0;i<A.length;i++)A[i]+=F[i]*F[i];for(let i=0;i<A.length;i++)A[i]=Math.sqrt(A[i])}
+  }
+  if(S){A=new Float32Array(G*G);for(let i=0;i<A.length;i++)A[i]=Math.abs(S[i])}
+  Amax=0;let Amin=1e9;for(const v of A){if(v>Amax)Amax=v;if(v<Amin)Amin=v}
+  if(Amax<1e-9)Amax=1;
+  lines=S?contour(S,st.level*Amax):contour(A,Amin+(Math.max(.05,st.level))*(Amax-Amin));
+  readout();
+  if(st.view==='lines')drawLines();
+}
+
+function contour(F,t){
+  const pts=new Map(),adj=new Map(),H=G*G;
+  const P=(id,x,y)=>{if(!pts.has(id))pts.set(id,[x,y]);return id};
+  const link=(a,b)=>{if(!adj.has(a))adj.set(a,[]);if(!adj.has(b))adj.set(b,[]);adj.get(a).push(b);adj.get(b).push(a)};
+  for(let j=0;j<G-1;j++)for(let i=0;i<G-1;i++){
+    const v0=F[j*G+i]-t,v1=F[j*G+i+1]-t,v2=F[(j+1)*G+i+1]-t,v3=F[(j+1)*G+i]-t;
+    const p0=v0>0,p1=v1>0,p2=v2>0,p3=v3>0;
+    if(p0===p1&&p1===p2&&p2===p3)continue;
+    const e=[];
+    if(p0!==p1)e[0]=P(j*G+i,i+v0/(v0-v1),j);
+    if(p1!==p2)e[1]=P(H+j*G+i+1,i+1,j+v1/(v1-v2));
+    if(p3!==p2)e[2]=P((j+1)*G+i,i+v3/(v3-v2),j+1);
+    if(p0!==p3)e[3]=P(H+j*G+i,i,j+v0/(v0-v3));
+    const k=e.filter(x=>x!==undefined);
+    if(k.length===2)link(k[0],k[1]);
+    else if(k.length===4){const c=(v0+v1+v2+v3)/4;if((c>0)===p0){link(e[0],e[1]);link(e[2],e[3])}else{link(e[3],e[0]);link(e[1],e[2])}}
+  }
+  const out=[],seen=new Set();
+  const walk=s=>{const L=[pts.get(s)];seen.add(s);let prev=-1,cur=s;
+    for(;;){const nb=adj.get(cur);let nx=-1;for(const b of nb)if(b!==prev&&!seen.has(b)){nx=b;break}
+      if(nx<0){if(cur!==s&&nb.includes(s))L.push(pts.get(s));break}
+      seen.add(nx);L.push(pts.get(nx));prev=cur;cur=nx}
+    if(L.length>2)out.push(L)};
+  for(const [id,nb] of adj)if(nb.length===1&&!seen.has(id))walk(id);
+  for(const id of adj.keys())if(!seen.has(id))walk(id);
+  return out;
+}
+
+/* canvas */
+const cv=$('cv'),cx=cv.getContext('2d');let W=600,dpr=1,img=null,buf=null;
+const px=new Float32Array(NP),py=new Float32Array(NP);
+function scatter(){for(let i=0;i<NP;i++){px[i]=Math.random();py[i]=Math.random()}}
+scatter();
+function size(){dpr=Math.min(2,window.devicePixelRatio||1);W=Math.max(200,Math.min(1000,Math.round(cv.clientWidth*dpr)));cv.width=cv.height=W;img=cx.createImageData(W,W);buf=new Uint32Array(img.data.buffer);if(st.view==='lines')drawLines()}
+const ro=new ResizeObserver(size);ro.observe(cv);
+const BG=0xffeef2f3,SAND=0xff262626;
+function bolt(){cx.fillStyle='#b5b5b5';cx.beginPath();cx.arc(W/2,W/2,W*.018,0,7);cx.fill();cx.fillStyle='#737373';cx.beginPath();cx.arc(W/2,W/2,W*.007,0,7);cx.fill()}
+function drawLines(){cx.fillStyle='#f3f2ee';cx.fillRect(0,0,W,W);cx.strokeStyle='#262626';cx.lineWidth=1.8*dpr;cx.lineJoin=cx.lineCap='round';const s=W/(G-1);
+  cx.beginPath();for(const L of lines){cx.moveTo(L[0][0]*s,L[0][1]*s);for(let k=1;k<L.length;k++)cx.lineTo(L[k][0]*s,L[k][1]*s)}cx.stroke()}
+function stepSand(){
+  for(let r=0;r<2;r++)for(let i=0;i<NP;i++){
+    const gi=(px[i]*(G-1))|0,gj=(py[i]*(G-1))|0,a=A[gj*G+gi]/Amax,d=.02*a+.0005;
+    let x=px[i]+(Math.random()-.5)*2*d,y=py[i]+(Math.random()-.5)*2*d;
+    if(x<0)x=-x;if(x>1)x=2-x;if(y<0)y=-y;if(y>1)y=2-y;px[i]=x;py[i]=y}
+}
+/* grain density, used to keep only the predominant sand lines */
+let dens=new Float32Array(DG*DG),dmax=1;
+const cell=i=>Math.min(DG-1,(py[i]*DG)|0)*DG+Math.min(DG-1,(px[i]*DG)|0);
+function density(){
+  let c=new Float32Array(DG*DG);for(let i=0;i<NP;i++)c[cell(i)]++;
+  for(let pass=0;pass<2;pass++){const o=new Float32Array(DG*DG);
+    for(let j=0;j<DG;j++)for(let i=0;i<DG;i++){let s=0,n=0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const y=j+dj,x=i+di;if(x>=0&&y>=0&&x<DG&&y<DG){s+=c[y*DG+x];n++}}o[j*DG+i]=s/n}c=o}
+  dens=c;dmax=0;for(const v of c)if(v>dmax)dmax=v;if(!dmax)dmax=1;
+}
+const kept=i=>st.keep<=0||dens[cell(i)]>=st.keep*dmax;
+function drawSand(){buf.fill(BG);const big=dpr>1.4,w1=W-1;
+  for(let i=0;i<NP;i++){if(!kept(i))continue;const x=(px[i]*w1)|0,y=(py[i]*w1)|0,o=y*W+x;buf[o]=SAND;if(big&&x<w1&&y<w1){buf[o+1]=SAND;buf[o+W]=SAND;buf[o+W+1]=SAND}}
+  cx.putImageData(img,0,0)}
+let frame=0;
+function loop(){if(st.view==='sand'&&img){stepSand();if(st.keep>0&&frame++%4===0)density();drawSand()}requestAnimationFrame(loop)}
+
+/* readout */
+const fmt=f=>f>=1000?(f/1000).toFixed(2)+' kHz':Math.round(f)+' Hz';
+function rows(el,data){el.innerHTML=data.map(d=>`<div class="row"><span>${d.l}</span><i style="width:${Math.max(2,d.p*100).toFixed(0)}%"></i><span>${d.r}</span></div>`).join('')}
+function readout(){
+  const sg=st.sign>0?'centre-symmetric (+)':'diagonal (−)';
+  if(st.src==='mode'){$('readout').textContent=`n = ${st.n}, m = ${st.m}`+(st.mixOn?` + ${Math.round(st.mixW*100)}% (${st.n2}, ${st.m2})`:'');
+    $('sub').textContent=(st.n===st.m&&st.sign<0?'n = m cancels out with − : try + ':'Mode ')+`· ${sg} · rings near ${fmt(st.C*(st.n*st.n+st.m*st.m))}`}
+  else if(st.src==='tone'){const w=weights(st.hz),t=w[0];$('readout').textContent=`${fmt(st.hz)} → mostly (${t.n}, ${t.m})`;
+    $('sub').textContent=`Nearest resonance ${fmt(t.fn)} · ${sg}`;
+    const top=w.slice(0,5);rows($('toneModes'),top.map(M=>({l:`(${M.n}, ${M.m})`,p:M.w,r:fmt(M.fn)})))}
+  else{if(!st.peaks.length){$('readout').textContent='Load a sound';$('sub').textContent='Showing the current mode until a file is analysed';return}
+    $('readout').textContent=`${st.peaks.length} frequencies → time-averaged pattern`;$('sub').textContent=`Strongest at ${fmt(st.peaks.reduce((a,b)=>b.a>a.a?b:a).f)} · ${sg}`;
+    rows($('audioModes'),st.peaks.map(p=>{const t=weights(p.f)[0];return{l:fmt(p.f),p:p.a,r:`(${t.n}, ${t.m})`}}))}
+}
+
+let pending=false;const update=()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;compute()})}};
+
+/* controls */
+const presets=[[3,7,'Your plate'],[3,5],[5,7],[4,6],[2,8],[1,5],[3,9]];
+$('presets').innerHTML=presets.map((p,i)=>`<button data-p="${i}">${p[2]||''}${p[2]?' · ':''}${p[0]}, ${p[1]}</button>`).join('');
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=presets[+b.dataset.p];$('n').value=p[0];$('m').value=p[1];readUI();update()});
+const logF=v=>40*Math.pow(200,v/1000),invF=f=>Math.round(1000*Math.log(f/40)/Math.log(200));
+function readUI(){
+  st.n=+$('n').value;st.m=+$('m').value;$('nV').textContent=st.n;$('mV').textContent=st.m;
+  st.mixOn=$('mixOn').checked;st.n2=Math.max(0,Math.min(K,+$('n2').value|0));st.m2=Math.max(0,Math.min(K,+$('m2').value|0));st.mixW=+$('mixW').value||0;
+  st.level=+$('level').value;$('levelV').textContent=st.level.toFixed(2);
+  st.C=Math.max(1,+$('C').value||25);st.Q=+$('Q').value;$('QV').textContent=st.Q;st.K=+$('peaks').value;$('peaksV').textContent=st.K;
+}
+['n','m','mixOn','n2','m2','mixW','level','C','Q'].forEach(id=>$(id).addEventListener('input',()=>{readUI();update()}));
+$('peaks').addEventListener('input',()=>{readUI();if(spec)st.filePeaks=findPeaks(spec,sr,FFT_N,st.K);if(!playing)st.peaks=st.filePeaks;drawSpec(spec);update()});
+function setHz(f,fromSlider){st.hz=Math.max(20,Math.min(10000,f));$('frV').textContent=fmt(st.hz);if(fromSlider)$('hz').value=Math.round(st.hz);else $('fr').value=invF(st.hz);if(osc)osc.frequency.setTargetAtTime(st.hz,ac.currentTime,.02);update()}
+$('fr').addEventListener('input',()=>setHz(logF(+$('fr').value),true));
+$('hz').addEventListener('input',()=>{const f=+$('hz').value;if(f>=20)setHz(f,false)});
+$('fr').value=invF(st.hz);
+const tabs=document.querySelectorAll('[data-tab]');
+tabs.forEach(b=>b.addEventListener('click',()=>{tabs.forEach(x=>x.classList.toggle('on',x===b));st.src=b.dataset.tab;['mode','tone','audio'].forEach(t=>$('p-'+t).hidden=t!==st.src);if(st.src==='audio')drawSpec(spec);update()}));
+const seg=(a,b,fn)=>{$(a).onclick=()=>{$(a).classList.add('on');$(b).classList.remove('on');fn(a)};$(b).onclick=()=>{$(b).classList.add('on');$(a).classList.remove('on');fn(b)}};
+seg('vSand','vLines',v=>{st.view=v==='vSand'?'sand':'lines';if(st.view==='lines')drawLines()});
+seg('sPlus','sMinus',v=>{st.sign=v==='sPlus'?1:-1;update()});
+$('scatter').onclick=()=>{scatter();if(st.view==='lines'){st.view='sand';$('vSand').classList.add('on');$('vLines').classList.remove('on')}};
+$('calib').onclick=()=>{const n=+$('cn').value,m=+$('cm').value,f=+$('cf').value;if(n*n+m*m>0&&f>0){$('C').value=(f/(n*n+m*m)).toFixed(2);readUI();update()}};
+function svgText(){
+  const s=1000/(G-1);
+  const d=lines.map(L=>'<path d="M'+L.map(p=>(p[0]*s).toFixed(1)+','+(p[1]*s).toFixed(1)).join(' L')+'"/>').join('\n');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">\n<g fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">\n${d}\n</g>\n</svg>`;
+}
+$('copySvg').onclick=async()=>{
+  const svg=svgText(),b=$('copySvg');
+  try{await navigator.clipboard.writeText(svg);b.textContent='Copied';setTimeout(()=>b.textContent='Copy SVG',1500)}
+  catch(e){const t=$('svgOut');t.style.display='block';t.value=svg;t.select();b.textContent='Select & copy below'}
+};
+let dl=null;
+const note=t=>$('saveNote').textContent=t;
+const modeName=()=>st.src==='mode'?`n${st.n}-m${st.m}`:st.src==='tone'?`${Math.round(st.hz)}hz`:'sound';
+async function offer(filename,data,okMsg){
+  if(!dl){try{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'image/svg+xml'})),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);note(okMsg);return true}catch(e){note('Couldn\'t start the download. Long-press or right-click the image below to save it.');return false}}
+  try{await dl.save({filename,data});note(okMsg);return true}
+  catch(e){const c=e&&e.code;note(c==='declined'?'Save cancelled.':c==='rate_limited'?'A save is already waiting for you. Try again in a moment.':c==='host_unavailable'?'This app can\'t save files. Open the page in a browser to save.':'Couldn\'t save here. Long-press or right-click the image below instead.');return false}
+}
+let grainDark=true;
+seg('gLight','gDark',v=>{grainDark=v==='gDark'});
+$('savePng').onclick=async()=>{
+  if(st.keep>0)density();
+  const Wo=+$('pxSize').value,c=document.createElement('canvas');c.width=c.height=Wo;const g=c.getContext('2d');
+  const r=Math.max(1.2,Wo/900);g.fillStyle=grainDark?'#1a1714':'#efe9dc';
+  let n=0;for(let i=0;i<NP;i++){if(!kept(i))continue;n++;g.beginPath();g.arc(px[i]*(Wo-2*r)+r,py[i]*(Wo-2*r)+r,r*(0.75+0.5*((i*2654435761>>>0)%1000)/1000),0,7);g.fill()}
+  const blob=await new Promise(res=>c.toBlob(res,'image/png'));
+  const im=$('pngOut');if(im.src)URL.revokeObjectURL(im.src);
+  if(!blob){note('Couldn\'t make the image.');return}
+  const ok=await offer(`chladni-sand-${modeName()}.png`,blob,`Saved ${n.toLocaleString()} grains on a transparent ${Wo} px image.`);
+  if(!ok){im.src=URL.createObjectURL(blob);im.hidden=false}
+};
+$('saveSvg').onclick=async()=>{const ok=await offer(`chladni-lines-${modeName()}.svg`,svgText(),'Saved the outline SVG.');if(!ok)$('copySvg').click()};
+$('keep').addEventListener('input',()=>{st.keep=+$('keep').value;$('keepV').textContent=Math.round(st.keep*100)+'%';if(st.keep>0)density();if(st.view==='lines'){st.view='sand';$('vSand').classList.add('on');$('vLines').classList.remove('on')}});
+(async()=>{try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){dl=null}})();
+
+/* audio */
+let ac=null,osc=null,gain=null;
+const actx=()=>ac||(ac=new (window.AudioContext||window.webkitAudioContext)());
+$('play').onclick=()=>{try{const c=actx();c.resume();
+  if(osc){osc.stop();osc=null;$('play').textContent='Play tone';return}
+  osc=c.createOscillator();gain=c.createGain();osc.type='sine';osc.frequency.value=st.hz;gain.gain.value=+$('vol').value*.4;osc.connect(gain).connect(c.destination);osc.start();$('play').textContent='Stop tone'}catch(e){$('play').textContent='Audio unavailable'}};
+$('vol').addEventListener('input',()=>{if(gain)gain.gain.setTargetAtTime(+$('vol').value*.4,ac.currentTime,.02)});
+
+const FFT_N=8192;let spec=null,sr=44100,abuf=null,srcNode=null,an=null,playing=false,liveT=0;
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+  for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const u=i+k,v=u+len/2,tr=re[v]*cr-im[v]*ci,ti=re[v]*ci+im[v]*cr;re[v]=re[u]-tr;im[v]=im[u]-ti;re[u]+=tr;im[u]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+function analyse(b){
+  const ch=b.getChannelData(0),ch2=b.numberOfChannels>1?b.getChannelData(1):null,n=FFT_N,frames=Math.max(1,Math.min(160,Math.floor(ch.length/n)));
+  const mag=new Float64Array(n/2),re=new Float64Array(n),im=new Float64Array(n),hop=frames>1?Math.floor((ch.length-n)/(frames-1)):0;
+  for(let f=0;f<frames;f++){const o=f*hop;for(let i=0;i<n;i++){const w=.5-.5*Math.cos(2*Math.PI*i/(n-1));re[i]=((ch[o+i]||0)+(ch2?ch2[o+i]||0:0))*w;im[i]=0}fft(re,im);for(let i=0;i<n/2;i++)mag[i]+=Math.hypot(re[i],im[i])}
+  return mag;
+}
+function findPeaks(mag,rate,n,k){
+  const hz=i=>i*rate/n,lo=Math.ceil(40*n/rate),hi=Math.min(mag.length-4,Math.floor(8000*n/rate)),c=[];
+  for(let i=Math.max(lo,4);i<hi;i++){const v=mag[i];let ok=v>0;for(let d=1;d<=3&&ok;d++)ok=v>=mag[i-d]&&v>=mag[i+d];if(ok)c.push({f:hz(i),m:v})}
+  c.sort((a,b)=>b.m-a.m);const sel=[];for(const p of c){if(sel.every(s=>Math.abs(p.f-s.f)/s.f>.03))sel.push(p);if(sel.length>=k)break}
+  const top=sel[0]?sel[0].m:1;return sel.map(p=>({f:p.f,a:p.m/top})).filter(p=>p.a>.05).sort((a,b)=>a.f-b.f);
+}
+function drawSpec(mag){
+  const c=$('spec'),g=c.getContext('2d'),w=c.width=Math.round(c.clientWidth*dpr),h=c.height=Math.round(150*dpr);
+  g.fillStyle='#fff';g.fillRect(0,0,w,h);const X=f=>w*Math.log(f/40)/Math.log(200);
+  g.strokeStyle='#cfcfcf';g.lineWidth=1*dpr;for(const M of MODES){const f=st.C*M.k2;if(f>40&&f<8000){g.beginPath();g.moveTo(X(f),h);g.lineTo(X(f),h-8*dpr);g.stroke()}}
+  g.fillStyle='#737373';g.font=`${12*dpr}px Newsreader,serif`;[100,1000].forEach(f=>g.fillText(f>=1000?'1 kHz':'100 Hz',X(f)+3*dpr,12*dpr));
+  if(!mag){g.fillText('No sound loaded',10*dpr,h/2);return}
+  let mx=0;for(const v of mag)if(v>mx)mx=v;const Y=v=>{const db=20*Math.log10((v+1e-12)/mx);return h-12*dpr-(h-26*dpr)*Math.max(0,(db+70)/70)};
+  g.strokeStyle='#262626';g.lineWidth=1*dpr;g.beginPath();let first=true;
+  for(let i=1;i<mag.length;i++){const f=i*sr/FFT_N;if(f<40||f>8000)continue;const x=X(f),y=Y(mag[i]);if(first){g.moveTo(x,y);first=false}else g.lineTo(x,y)}g.stroke();
+  g.fillStyle='#fff';g.lineWidth=1.2*dpr;for(const p of st.peaks){const i=Math.round(p.f*FFT_N/sr),x=X(p.f),y=Y(mag[i]||0);g.beginPath();g.arc(x,y,3.5*dpr,0,7);g.fill();g.stroke()}
+}
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('specNote').textContent='Analysing…';
+  try{const ab=await f.arrayBuffer();abuf=await actx().decodeAudioData(ab);sr=abuf.sampleRate;spec=analyse(abuf);st.filePeaks=findPeaks(spec,sr,FFT_N,st.K);st.peaks=st.filePeaks;
+    $('aPlay').disabled=false;$('specNote').textContent=`${f.name.replace(/[<>&]/g,'')} · spectrum of the whole file. Circles mark the peaks used; ticks along the bottom are the plate's resonances.`;drawSpec(spec);update()}
+  catch(err){$('specNote').textContent='Could not read that file. Try an mp3 or wav.'}});
+function stopAudio(){if(srcNode){try{srcNode.stop()}catch(e){}srcNode=null}playing=false;clearInterval(liveT);$('aPlay').textContent='Play';st.peaks=st.filePeaks;drawSpec(spec);update()}
+$('aPlay').onclick=()=>{if(playing){stopAudio();return}if(!abuf)return;const c=actx();c.resume();
+  srcNode=c.createBufferSource();srcNode.buffer=abuf;an=c.createAnalyser();an.fftSize=FFT_N;an.smoothingTimeConstant=.7;srcNode.connect(an).connect(c.destination);srcNode.onended=()=>{if(playing)stopAudio()};srcNode.start();playing=true;$('aPlay').textContent='Stop';
+  const fd=new Float32Array(an.frequencyBinCount);
+  liveT=setInterval(()=>{if(!$('live').checked)return;an.getFloatFrequencyData(fd);const m=new Float64Array(fd.length);for(let i=0;i<fd.length;i++)m[i]=isFinite(fd[i])?Math.pow(10,fd[i]/20):0;
+    st.peaks=findPeaks(m,c.sampleRate,FFT_N,st.K);if(st.src==='audio'){drawSpec(m);update()}},140)};
+
+readUI();compute();size();drawSpec(null);requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
